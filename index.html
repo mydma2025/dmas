@@ -1,0 +1,1485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Document Management System</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { padding: 2rem; background: #f9f9f9; font-family: 'Segoe UI', sans-serif; }
+    .filter-input, .filter-select { width: 100%; font-size: 0.8em; } /* Added .filter-select */
+    .modal-body { max-height: 300px; overflow-y: auto; }
+    table thead th {
+      background: #304c7a; /* Corrected header background color */
+      color: white; /* Corrected header font color */
+      text-align: center;
+      font-size: 0.85rem; /* Reduced header font size */
+    }
+    .form-control, .btn { font-size: 0.9rem; }
+    #loginSection { max-width: 350px; margin: 0 auto; margin-top: 5rem; }
+    th:nth-child(7), td:nth-child(7) { min-width: 160px; }
+    th:nth-child(8), td:nth-child(8) { min-width: 200px; }
+    th:nth-child(9), td:nth-child(9) { min-width: 180px; }
+    /* Reduced width for Returned Date column (12th child) */
+    th:nth-child(12), td:nth-child(12) { min-width: 120px; }
+    .form-label { margin-bottom: 0.2rem; font-size: 0.9rem; } /* Style for new labels */
+
+    /* New styles for logout button position */
+    #logoutContainer {
+      position: absolute;
+      top: 1rem;
+      right: 1rem;
+      z-index: 1000; /* Ensure it's above other content */
+    }
+
+    /* Print-specific styles for A4 and font size 10 */
+    @media print {
+      body {
+        margin: 0;
+        padding: 0;
+        font-size: 10pt; /* Set base font size for printing */
+      }
+      .container-fluid {
+        width: 210mm; /* A4 width */
+        min-height: 297mm; /* A4 height */
+        padding: 10mm; /* Margins for A4 */
+      }
+      #mainApp, .tab-content {
+        display: block !important; /* Ensure main content is visible */
+      }
+      #myTab, .btn, .form-control, .form-label, .filter-input, .filter-select, #logoutContainer, #loginSection, .modal { /* Added .filter-select */
+        display: none !important; /* Hide UI elements not needed for print */
+      }
+      #transmittalOutput {
+        display: block !important; /* Ensure transmittal output is visible */
+        width: 100%;
+        margin: 0;
+        padding: 0;
+      }
+      #transmittalTable {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 10pt; /* Font size for table content */
+      }
+      #transmittalTable th, #transmittalTable td {
+        border: 1px solid #000;
+        padding: 4px; /* Reduced padding for table cells */
+        text-align: left;
+      }
+      #transmittalTable th {
+        background-color: #f2f2f2;
+      }
+      h2, h3, h4 {
+        font-size: 12pt; /* Adjust heading sizes for print */
+        margin-top: 10pt;
+        margin-bottom: 5pt;
+      }
+      /* Adjust column widths for A4 print if necessary */
+      #transmittalTable th:nth-child(1), #transmittalTable td:nth-child(1) { width: 15%; } /* Document No. */
+      #transmittalTable th:nth-child(2), #transmittalTable td:nth-child(2) { width: 35%; } /* Document Title */
+      #transmittalTable th:nth-child(3), #transmittalTable td:nth-child(3) { width: 20%; } /* Company */
+      #transmittalTable th:nth-child(4), #transmittalTable td:nth-child(4) { width: 15%; } /* Status */
+      #transmittalTable th:nth-child(5), #transmittalTable td:nth-child(5) { width: 15%; } /* Remark */
+
+      /* New styles for the signature grid */
+      .transmittal-signature-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr; /* Two columns */
+        gap: 20px; /* Space between columns */
+        margin-top: 30pt; /* Space below the table */
+        width: 100%;
+      }
+      .signature-box {
+        border: 1px solid #000;
+        padding: 10px;
+        min-height: 80px; /* Ensure enough space for signature */
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end; /* Align content to bottom */
+      }
+      .signature-label {
+        font-weight: bold;
+        margin-bottom: 5px;
+        font-size: 9pt; /* Slightly smaller font for label */
+      }
+      .signature-line {
+        border-top: 1px solid #000;
+        margin-top: 20px; /* Space for signature above the line */
+        padding-top: 5px;
+        text-align: center;
+        font-size: 8pt; /* Smaller font for placeholder text */
+      }
+    }
+  </style>
+</head>
+<body>
+<div id="loginSection">
+  <h3>Login</h3>
+  <input id="username" class="form-control mb-2" placeholder="Username" />
+  <input id="password" type="password" class="form-control mb-2" placeholder="Password" />
+  <button class="btn btn-primary w-100" onclick="login()">Login</button>
+</div>
+
+<div id="mainApp" style="display:none">
+  <div id="logoutContainer">
+    <button class="btn btn-secondary" onclick="logout()">Logout</button>
+  </div>
+
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h3 class="mb-0">📁 Document Management System</h3>
+      <p class="text-muted small fst-italic mb-0">created by c.valdez</p>
+    </div>
+    <div>
+        <span id="forApprovalCount" class="badge bg-warning text-dark p-2"></span>
+    </div>
+  </div>
+
+  <ul class="nav nav-tabs" id="myTab" role="tablist">
+    <li class="nav-item" role="presentation">
+      <button class="nav-link active" id="home-tab" data-bs-toggle="tab" data-bs-target="#home" type="button" role="tab" aria-controls="home" aria-selected="true">Document Entry</button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" id="transmittal-tab" data-bs-toggle="tab" data-bs-target="#transmittal" type="button" role="tab" aria-controls="transmittal" aria-selected="false">Create Transmittal</button>
+    </li>
+  </ul>
+
+  <div class="tab-content" id="myTabContent">
+    <div class="tab-pane fade show active" id="home" role="tabpanel" aria-labelledby="home-tab">
+      <div class="row g-2 mb-3 mt-3">
+        <div class="col-md-3">
+          <label for="dateReceived" class="form-label">Date Received</label>
+          <input id="dateReceived" type="date" class="form-control">
+        </div>
+        <div class="col-md-3">
+          <label for="taskNo" class="form-label">Task No. <span id="lastTaskNo" class="text-muted small"></span></label>
+          <input id="taskNo" class="form-control" placeholder="Task No.">
+        </div>
+        <div class="col-md-3">
+          <label for="docType" class="form-label">Document Type</label>
+          <select id="docType" class="form-select"></select>
+          <button class="btn btn-sm btn-outline-secondary mt-1" onclick="openManageOptionsModal('docType')">Manage Document Types</button>
+        </div>
+        <div class="col-md-3">
+          <label for="originator" class="form-label">Originator</label>
+          <select id="originator" class="form-select"></select>
+          <button class="btn btn-sm btn-outline-secondary mt-1" onclick="openManageOptionsModal('originator')">Manage Originators</button>
+        </div>
+        <div class="col-md-3">
+          <label for="status" class="form-label">Status</label>
+          <select id="status" class="form-select"></select>
+          <button class="btn btn-sm btn-outline-secondary mt-1" onclick="openManageOptionsModal('status')">Manage Statuses</button>
+        </div>
+        <div class="col-md-3">
+          <label for="assignedTo" class="form-label">Assigned To</label>
+          <select id="assignedTo" class="form-select"></select>
+          <button class="btn btn-sm btn-outline-secondary mt-1" onclick="openManageOptionsModal('assignedTo')">Manage Assignees</button>
+        </div>
+        <div class="col-md-3">
+          <label for="docNo" class="form-label">Document No.</label>
+          <input id="docNo" class="form-control" placeholder="Document No.">
+        </div>
+        <div class="col-md-3">
+          <label for="docTitle" class="form-label">Document Title</label>
+          <input id="docTitle" class="form-control" placeholder="Document Title">
+        </div>
+        <div class="col-md-3">
+          <label for="company" class="form-label">Company</label>
+          <input id="company" class="form-control" placeholder="Company">
+        </div>
+        <div class="col-md-3">
+          <label for="dateSubmitted" class="form-label">Date Submitted</label>
+          <input id="dateSubmitted" type="date" class="form-control">
+        </div>
+        <div class="col-md-3">
+          <label for="returnedDate" class="form-label">Returned Date</label>
+          <input id="returnedDate" type="date" class="form-control">
+        </div>
+        <div class="col-md-3">
+          <label for="remark" class="form-label">Remark</label>
+          <input id="remark" class="form-control" placeholder="Remark">
+        </div>
+      </div>
+
+      <div class="mb-3 d-flex justify-content-between align-items-center">
+        <div>
+          <button id="saveBtn" class="btn btn-success" onclick="addRecord()">Save</button>
+          <button class="btn btn-warning" onclick="clearForm()">Clear</button>
+        </div>
+        <div class="dropdown">
+          <button class="btn btn-info dropdown-toggle" type="button" id="bulkActionsDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+            Bulk Actions
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="bulkActionsDropdown">
+            <li><a class="dropdown-item" href="#" onclick="openBatchEditModal()" id="bulkEditBtn">Batch Edit Selected</a></li>
+            <li><a class="dropdown-item text-danger" href="#" onclick="deleteSelectedRecords()" id="bulkDeleteBtn">Delete Selected</a></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item" href="#" onclick="document.getElementById('importFile').click()" id="bulkImportBtn">Import Excel</a></li>
+            <li><a class="dropdown-item" href="#" onclick="exportToExcel()" id="bulkExportBtn">Export to Excel</a></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item" href="#" onclick="exportAllData()" id="exportAllDataBtn">Export All Data (JSON)</a></li>
+            <li><a class="dropdown-item" href="#" onclick="document.getElementById('importAllFile').click()" id="importAllDataBtn">Import All Data (JSON)</a></li>
+          </ul>
+        </div>
+        <input type="file" id="importFile" class="d-none" accept=".xlsx" onchange="importFromExcel(event)" />
+        <input type="file" id="importAllFile" class="d-none" accept=".json" onchange="importAllData(event)" />
+      </div>
+
+      <div class="table-responsive">
+        <table class="table table-bordered" id="docTable">
+          <thead>
+            <tr>
+              <th><input type="checkbox" id="selectAllRows" onclick="toggleAllCheckboxes(this)"></th> <th>Date Received<br><input class="filter-input" id="filterDateReceived" onkeyup="filterTable()"></th>
+              <th>Task No.<br><input class="filter-input" id="filterTaskNo" onkeyup="filterTable()"></th>
+              <th>Document Type<br><select class="filter-select" id="filterDocType" onchange="filterTable()"></select></th>
+              <th>Originator<br><input class="filter-input" id="filterOriginator" onkeyup="filterTable()"></th>
+              <th>Status<br><select class="filter-select" id="filterStatus" onchange="filterTable()"></select></th>
+              <th>Assigned To<br><select class="filter-select" id="filterAssignedTo" onchange="filterTable()"></select></th>
+              <th>Document No.<br><input class="filter-input" id="filterDocNo" onkeyup="filterTable()"></th>
+              <th>Title<br><input class="filter-input" id="filterDocTitle" onkeyup="filterTable()"></th>
+              <th>Company<br><input class="filter-input" id="filterCompany" onkeyup="filterTable()"></th>
+              <th>Date Submitted<br><input class="filter-input" id="filterDateSubmitted" onkeyup="filterTable()"></th>
+              <th>Returned Date<br><input class="filter-input" id="filterReturnedDate" onkeyup="filterTable()"></th>
+              <th>Remark<br><input class="filter-input" id="filterRemark" onkeyup="filterTable()"></th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="docBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="tab-pane fade" id="transmittal" role="tabpanel" aria-labelledby="transmittal-tab">
+      <h3 class="mb-3 mt-3">📄 Create Transmittal</h3>
+      <div class="row g-2 mb-3">
+        <div class="col-md-4">
+          <label for="transmittalTaskNo" class="form-label">Task No. for Transmittal</label>
+          <input id="transmittalTaskNo" class="form-control" placeholder="Enter Task No.">
+        </div>
+        <div class="col-md-8 d-flex align-items-end">
+          <button class="btn btn-primary me-2" onclick="generateTransmittal()">Generate Transmittal</button>
+          <button class="btn btn-secondary" onclick="clearTransmittal()">Clear Transmittal</button>
+        </div>
+      </div>
+      
+      <div class="row g-2 mb-3">
+        <div class="col-12">
+          <label class="form-label fw-bold">Department</label>
+          <div class="d-flex flex-wrap align-items-center p-2 border rounded bg-light">
+            <div class="form-check me-3">
+              <input class="form-check-input transmittal-dept" type="checkbox" value="Cost Control" id="deptCostControl">
+              <label class="form-check-label" for="deptCostControl">Cost Control</label>
+            </div>
+            <div class="form-check me-3">
+              <input class="form-check-input transmittal-dept" type="checkbox" value="Procurement" id="deptProcurement">
+              <label class="form-check-label" for="deptProcurement">Procurement</label>
+            </div>
+            <div class="form-check me-3">
+              <input class="form-check-input transmittal-dept" type="checkbox" value="Contract" id="deptContract">
+              <label class="form-check-label" for="deptContract">Contract</label>
+            </div>
+            <div class="form-check me-3">
+              <input class="form-check-input transmittal-dept" type="checkbox" value="Estimation" id="deptEstimation">
+              <label class="form-check-label" for="deptEstimation">Estimation</label>
+            </div>
+            <div class="form-check me-3 d-flex align-items-center">
+              <input class="form-check-input" type="checkbox" id="deptOtherCheck">
+              <label class="form-check-label me-1" for="deptOtherCheck">Other:</label>
+              <input type="text" id="deptOtherText" class="form-control form-control-sm" style="width: 150px;">
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="transmittalOutput" class="mt-3" style="display:none;">
+        <h4>Task No.: <span id="transmittalTaskNoDisplay"></span></h4>
+        <p>Prepared by Document Control on <span id="transmittalDate"></span></p>
+        <p>Total Documents: <span id="totalDocumentsDisplay">0</span></p>
+        <div class="table-responsive">
+          <table class="table table-bordered table-sm" id="transmittalTable">
+            <thead>
+              <tr>
+                <th>Document No.</th>
+                <th>Document Title</th>
+                <th>Company</th>
+                <th>Status</th>
+                <th>Remark</th>
+              </tr>
+            </thead>
+            <tbody id="transmittalBody">
+              </tbody>
+          </table>
+        </div>
+        <button class="btn btn-success mt-3" onclick="exportTransmittalToExcel()">Export Transmittal to Excel</button>
+        <button class="btn btn-info mt-3 ms-2" onclick="printTransmittal()">Print Transmittal</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="modal fade" id="historyModal" tabindex="-1">
+  <div class="modal-dialog modal-xl">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">History of Document No.: <span id="historyDocNo"></span></h5>
+      </div>
+      <div class="modal-body">
+        <table class="table table-bordered">
+          <thead>
+            <tr>
+              <th style="width: 15%;">Date Modified</th>
+              <th style="width: 10%;">Status</th>
+              <th style="width: 10%;">Assigned To</th>
+              <th style="width: 10%;">Date Submitted</th>
+              <th style="width: 10%;">Returned Date</th>
+              <th style="width: 15%;">Remark</th>
+              <th style="width: 30%;">Changes Made</th>
+            </tr>
+          </thead>
+          <tbody id="historyTableBody">
+            </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="batchEditModal" tabindex="-1" aria-labelledby="batchEditModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="batchEditModalLabel">Batch Edit Records</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p>Only fill in the fields you wish to update for the selected records. Empty fields will be ignored.</p>
+        <div id="selectedDocsList" class="mb-3 p-2 border rounded bg-light small">
+          </div>
+        <div class="row g-2">
+          <div class="col-md-4">
+            <label for="batchTaskNo" class="form-label">Task No.</label>
+            <input id="batchTaskNo" class="form-control" placeholder="Task No.">
+          </div>
+          <div class="col-md-4">
+            <label for="batchDocType" class="form-label">Document Type</label>
+            <select id="batchDocType" class="form-select"></select>
+          </div>
+          <div class="col-md-4">
+            <label for="batchOriginator" class="form-label">Originator</label>
+            <select id="batchOriginator" class="form-select"></select>
+          </div>
+          <div class="col-md-4">
+            <label for="batchStatus" class="form-label">Status</label>
+            <select id="batchStatus" class="form-select"></select>
+          </div>
+          <div class="col-md-4">
+            <label for="batchAssignedTo" class="form-label">Assigned To</label>
+            <select id="batchAssignedTo" class="form-select"></select>
+          </div>
+          <div class="col-md-4">
+            <label for="batchDateSubmitted" class="form-label">Date Submitted</label>
+            <input id="batchDateSubmitted" type="date" class="form-control">
+          </div>
+          <div class="col-md-4">
+            <label for="batchReturnedDate" class="form-label">Returned Date</label>
+            <input id="batchReturnedDate" type="date" class="form-control">
+          </div>
+          <div class="col-md-4">
+            <label for="batchRemark" class="form-label">Remark</label>
+            <input id="batchRemark" class="form-control" placeholder="Remark">
+          </div>
+          </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary" onclick="applyBatchEdit()">Apply Changes</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="manageOptionsModal" tabindex="-1" aria-labelledby="manageOptionsModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="manageOptionsModalLabel">Manage Options</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="currentOptionType">
+        <div class="mb-3">
+          <label for="newOptionInput" class="form-label">Add New Option:</label>
+          <input type="text" class="form-control" id="newOptionInput" placeholder="Enter new option">
+        </div>
+        <button class="btn btn-primary mb-3" onclick="addOption()">Add Option</button>
+        <ul class="list-group" id="optionsList">
+          </ul>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="backupConfirmModal" tabindex="-1" aria-labelledby="backupConfirmModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="backupConfirmModalLabel">Backup Data Before Logout?</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        Would you like to export a backup of your data before logging out?
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" onclick="proceedLogout()">No, just logout</button>
+        <button type="button" class="btn btn-primary" onclick="exportAndLogout()">Yes, export and logout</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+
+<script>
+  let data = JSON.parse(localStorage.getItem('docData')) || [];
+  let history = JSON.parse(localStorage.getItem('docHistory')) || {};
+  let currentUser = null;
+  const users = { admin: 'admin123', viewer: 'viewer123' };
+
+  // --- NEW: Variable to track editing state ---
+  let currentEditingDocNo = null;
+
+  // Default and user-managed options for dropdowns
+  let statusOptions = JSON.parse(localStorage.getItem('statusOptions')) || [
+    'For Approval', 'CEO Approved', 'CEO Approved with a comment',
+    'CEO Returned with a comment', 'For Information', 'For Record',
+    'Rejected', 'Revise and Resubmit'
+  ];
+
+  let docTypeOptions = JSON.parse(localStorage.getItem('docTypeOptions')) || [
+    'Bid No Bid', 'Go No Go', 'Insurance', 'Internal Memorandum',
+    'Labor Work Order', 'Letter', 'Main Contract', 'Non-Disclosure Agreement',
+    'Other', 'Procedure', 'RFA', 'RFA - Signatory Sheet', 'Service Agreement',
+    'SSNP - Subcontractors/Suppliers - New Package', 'SSV - Negative',
+    'SSV - Positive', 'SSV - Subcontractors / Suppliers - Variations',
+    'Subcontract Agreement', 'Subcontractor Final Payment Certificate',
+    'Supply Agreement', 'Tenancy - Camp', 'Tenancy - Office',
+    'VO - Labor Work Order', 'VO - Subcontract Agreement',
+    'VO - Supply Agreement', 'VO - Work Order', 'Work Order'
+  ];
+
+  // NEW: Options for Originator and Assigned To
+  let originatorOptions = JSON.parse(localStorage.getItem('originatorOptions')) || [
+    'Originator A', 'Originator B', 'Originator C'
+  ];
+  let assignedToOptions = JSON.parse(localStorage.getItem('assignedToOptions')) || [
+    'Person X', 'Person Y', 'Person Z'
+  ];
+
+
+  // Debugging: Log initial data loaded from localStorage
+  console.log("Initial data from localStorage:", data);
+
+  // Function to get highest task number
+  function getNextTaskNo() {
+    const taskNos = data.map(d => parseInt(d.taskNo)).filter(Number.isInteger);
+    const maxTaskNo = taskNos.length ? Math.max(...taskNos) : 0;
+    document.getElementById('lastTaskNo').textContent = `(Last used: ${maxTaskNo}, Next: ${maxTaskNo + 1})`;
+  }
+
+  // Function to handle user login
+  function login() {
+    const u = document.getElementById('username').value;
+    const p = document.getElementById('password').value;
+    if (users[u] === p) {
+      currentUser = u;
+      document.getElementById('loginSection').style.display = 'none';
+      document.getElementById('mainApp').style.display = 'block';
+      populateDropdowns(); // Populate dropdowns on login
+      renderTable(); // Render table first
+      applyRoleRestrictions();
+      
+      const filterStatusSelect = document.getElementById('filterStatus');
+      if (filterStatusSelect) {
+        const optionExists = Array.from(filterStatusSelect.options).some(opt => opt.value === 'For Approval');
+        if (optionExists) {
+          filterStatusSelect.value = 'For Approval';
+          filterTable();
+        }
+      }
+
+    } else {
+      showCustomAlert('Invalid credentials');
+    }
+  }
+
+  // Function to handle user logout
+  function logout() {
+    const backupModal = new bootstrap.Modal(document.getElementById('backupConfirmModal'));
+    backupModal.show();
+  }
+
+  function proceedLogout() {
+    location.reload();
+  }
+
+  function exportAndLogout() {
+    exportAllData();
+    setTimeout(() => {
+      location.reload();
+    }, 1000);
+  }
+
+  function applyRoleRestrictions() {
+    if (currentUser !== 'admin') {
+      document.getElementById('saveBtn').disabled = true;
+      document.getElementById('bulkEditBtn').classList.add('disabled');
+      document.getElementById('bulkDeleteBtn').classList.add('disabled');
+      document.getElementById('bulkImportBtn').classList.add('disabled');
+      document.getElementById('exportAllDataBtn').classList.add('disabled');
+      document.getElementById('importAllDataBtn').classList.add('disabled');
+      const importFile = document.getElementById("importFile");
+      if (importFile) importFile.style.display = "none";
+      const importAllFile = document.getElementById("importAllFile");
+      if (importAllFile) importAllFile.style.display = "none";
+      document.querySelectorAll('button[onclick^="openManageOptionsModal"]').forEach(btn => {
+        btn.style.display = 'none';
+      });
+    }
+  }
+
+  function populateDropdowns() {
+    const statusSelect = document.getElementById('status');
+    const docTypeSelect = document.getElementById('docType');
+    const originatorSelect = document.getElementById('originator');
+    const assignedToSelect = document.getElementById('assignedTo');
+
+    const batchStatusSelect = document.getElementById('batchStatus');
+    const batchDocTypeSelect = document.getElementById('batchDocType');
+    const batchOriginatorSelect = document.getElementById('batchOriginator');
+    const batchAssignedToSelect = document.getElementById('batchAssignedTo');
+
+    const filterDocTypeSelect = document.getElementById('filterDocType');
+    const filterStatusSelect = document.getElementById('filterStatus');
+    const filterAssignedToSelect = document.getElementById('filterAssignedTo');
+
+    function fillSelect(selectElement, optionsArray, includeNoChange = false, includeAllOption = false) {
+      selectElement.innerHTML = '';
+      if (includeNoChange) {
+        const noChangeOpt = document.createElement('option');
+        noChangeOpt.value = '';
+        noChangeOpt.textContent = '(No Change)';
+        selectElement.appendChild(noChangeOpt);
+      } else if (includeAllOption) {
+        const allOpt = document.createElement('option');
+        allOpt.value = '';
+        allOpt.textContent = 'All';
+        selectElement.appendChild(allOpt);
+      } else {
+        const defaultOpt = document.createElement('option');
+        defaultOpt.value = '';
+        defaultOpt.textContent = `Select ${selectElement.id.replace('batch', '').replace('filter', '').replace(/([A-Z])/g, ' $1').trim()}`;
+        selectElement.appendChild(defaultOpt);
+      }
+
+      optionsArray.forEach(option => {
+        const opt = document.createElement('option');
+        opt.value = option;
+        opt.textContent = option;
+        selectElement.appendChild(opt);
+      });
+    }
+
+    fillSelect(statusSelect, statusOptions);
+    fillSelect(docTypeSelect, docTypeOptions);
+    fillSelect(originatorSelect, originatorOptions);
+    fillSelect(assignedToSelect, assignedToOptions);
+
+    fillSelect(batchStatusSelect, statusOptions, true);
+    fillSelect(batchDocTypeSelect, docTypeOptions, true);
+    fillSelect(batchOriginatorSelect, originatorOptions, true);
+    fillSelect(batchAssignedToSelect, assignedToOptions, true);
+
+    fillSelect(filterDocTypeSelect, docTypeOptions, false, true);
+    fillSelect(filterStatusSelect, statusOptions, false, true);
+    fillSelect(filterAssignedToSelect, assignedToOptions, false, true);
+  }
+
+  function getFormData() {
+    return {
+      dateReceived: document.getElementById('dateReceived').value,
+      taskNo: document.getElementById('taskNo').value,
+      docType: document.getElementById('docType').value,
+      originator: document.getElementById('originator').value,
+      status: document.getElementById('status').value,
+      assignedTo: document.getElementById('assignedTo').value,
+      docNo: document.getElementById('docNo').value,
+      docTitle: document.getElementById('docTitle').value,
+      company: document.getElementById('company').value,
+      dateSubmitted: document.getElementById('dateSubmitted').value,
+      returnedDate: document.getElementById('returnedDate').value,
+      remark: document.getElementById('remark').value
+    };
+  }
+
+  function getChanges(oldRecord, newRecord) {
+    let changes = [];
+    for (const key in newRecord) {
+      const oldValue = oldRecord[key] || '';
+      const newValue = newRecord[key] || '';
+      if (oldValue !== newValue) {
+        changes.push(`${key}: '${oldValue}' -> '${newValue}'`);
+      }
+    }
+    return changes.join(', ');
+  }
+
+  // --- MODIFIED: Function to add or update a record ---
+  async function addRecord() {
+    const record = getFormData();
+
+    if (!record.docNo || !record.docTitle || !record.company) {
+        showCustomAlert('Document No., Document Title, and Company are required fields.');
+        return;
+    }
+
+    if (!record.taskNo) {
+      const taskNos = data.map(d => parseInt(d.taskNo)).filter(Number.isInteger);
+      const maxTaskNo = taskNos.length ? Math.max(...taskNos) : 0;
+      const nextTaskNo = maxTaskNo + 1;
+      const chosenTaskNo = await showTaskNoChoiceModal(maxTaskNo, nextTaskNo);
+      if (chosenTaskNo === null) {
+        showCustomAlert('Record not saved. Task No. assignment cancelled.');
+        return;
+      }
+      record.taskNo = chosenTaskNo.toString();
+      document.getElementById('taskNo').value = record.taskNo;
+    }
+
+    if (currentEditingDocNo) {
+      // --- EDIT MODE ---
+      const existingIndex = data.findIndex(d => d.docNo === currentEditingDocNo);
+      if (existingIndex !== -1) {
+        // Check if the new composite key conflicts with another existing record
+        const duplicateIndex = data.findIndex((d, index) =>
+          index !== existingIndex && // Must not be the record we are editing
+          d.docNo === record.docNo &&
+          d.docTitle === record.docTitle &&
+          d.company === record.company
+        );
+
+        if (duplicateIndex !== -1) {
+          showCustomAlert('Cannot update. Another record with the same Document No., Title, and Company already exists.');
+          return;
+        }
+
+        const oldRecord = data[existingIndex];
+        const changes = getChanges(oldRecord, record);
+        Object.assign(data[existingIndex], record); // Update the record in place
+        
+        let historyAction = `Updated via form: ${changes}`;
+        logHistory(record.docNo, historyAction, record.status, record.remark, record.assignedTo, record.dateSubmitted, record.returnedDate);
+
+        // If docNo was changed, the history key needs to be updated
+        if (currentEditingDocNo !== record.docNo) {
+          history[record.docNo] = history[currentEditingDocNo];
+          delete history[currentEditingDocNo];
+        }
+      }
+    } else {
+      // --- ADD NEW MODE ---
+      const existingIndex = data.findIndex(d => d.docNo === record.docNo && d.docTitle === record.docTitle && d.company === record.company);
+
+      if (existingIndex !== -1) {
+        showCustomAlert('A record with the same Document No., Title, and Company already exists. Please use a unique combination or edit the existing one.');
+        return;
+      }
+      
+      data.push(record);
+      logHistory(record.docNo, "Added", record.status, record.remark, record.assignedTo, record.dateSubmitted, record.returnedDate);
+    }
+
+    saveAll();
+    clearForm();
+    renderTable();
+    
+    // --- FIX: Reset filter to "For Approval" after adding/modifying ---
+    const filterStatusSelect = document.getElementById('filterStatus');
+    if (filterStatusSelect) {
+      const optionExists = Array.from(filterStatusSelect.options).some(opt => opt.value === 'For Approval');
+      if (optionExists) {
+        filterStatusSelect.value = 'For Approval';
+        filterTable();
+      }
+    }
+  }
+
+  // --- MODIFIED: Load data and set editing state ---
+  function loadForEdit(docNo) {
+    const record = data.find(d => d.docNo === docNo);
+    if (record) {
+      currentEditingDocNo = docNo; // Set the original docNo for tracking
+      document.getElementById('saveBtn').textContent = 'Update'; // Change button text for UX
+
+      for (const key in record) {
+        const field = document.getElementById(key);
+        if (field) {
+          field.value = record[key];
+        }
+      }
+      window.scrollTo(0, 0);
+    }
+  }
+
+  function renderTable() {
+    const body = document.getElementById("docBody");
+    body.innerHTML = "";
+    data.forEach(d => {
+      const tr = document.createElement("tr");
+      const fields = ["dateReceived", "taskNo", "docType", "originator", "status", "assignedTo", "docNo", "docTitle", "company", "dateSubmitted", "returnedDate", "remark"];
+
+      const checkboxTd = document.createElement("td");
+      checkboxTd.innerHTML = `<input type="checkbox" class="row-checkbox" data-docno="${d.docNo}">`;
+      tr.appendChild(checkboxTd);
+
+      fields.forEach(key => {
+        const td = document.createElement("td");
+        td.innerText = d[key] || '';
+        tr.appendChild(td);
+      });
+
+      const actions = document.createElement("td");
+      actions.innerHTML = `
+        <div class="dropdown">
+          <button class="btn btn-sm btn-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+            Actions
+          </button>
+          <ul class="dropdown-menu">
+            <li><a class="dropdown-item" href="#" onclick='loadForEdit("${d.docNo}")'>Edit</a></li>
+            <li><a class="dropdown-item" href="#" onclick='showHistory("${d.docNo}")'>History</a></li>
+            ${currentUser === 'admin' ? `<li><a class="dropdown-item text-danger" href="#" onclick='deleteRecord("${d.docNo}")'>Delete</a></li>` : ''}
+          </ul>
+        </div>
+      `;
+      tr.appendChild(actions);
+      body.appendChild(tr);
+    });
+    getNextTaskNo();
+    updateForApprovalCount();
+    
+    const rowCheckboxes = document.querySelectorAll('.row-checkbox');
+    rowCheckboxes.forEach(checkbox => {
+      checkbox.addEventListener('change', updateSelectAllCheckbox);
+    });
+
+    const selectAllCheckbox = document.getElementById('selectAllRows');
+    if (selectAllCheckbox) selectAllCheckbox.checked = false;
+  }
+
+  function deleteRecord(docNo) {
+    showCustomConfirm("Are you sure you want to delete this record?", () => {
+      data = data.filter(d => d.docNo !== docNo);
+      delete history[docNo];
+      saveAll();
+      renderTable();
+    });
+  }
+
+  function showHistory(docNo) {
+    const docHistory = history[docNo] || [];
+    const historyTableBody = document.getElementById("historyTableBody");
+    const historyDocNoSpan = document.getElementById("historyDocNo");
+
+    historyTableBody.innerHTML = '';
+    historyDocNoSpan.textContent = docNo;
+
+    if (docHistory.length === 0) {
+      historyTableBody.innerHTML = '<tr><td colspan="7">No history for this document.</td></tr>';
+    } else {
+      docHistory.forEach(entry => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${entry.timestamp}</td>
+          <td>${entry.status || ''}</td>
+          <td>${entry.assignedTo || ''}</td>
+          <td>${entry.dateSubmitted || ''}</td>
+          <td>${entry.returnedDate || ''}</td>
+          <td>${entry.remark || ''}</td>
+          <td>${entry.action || ''}</td>
+        `;
+        historyTableBody.appendChild(tr);
+      });
+    }
+
+    new bootstrap.Modal(document.getElementById("historyModal")).show();
+  }
+
+  function logHistory(docNo, action, status = '', remark = '', assignedTo = '', dateSubmitted = '', returnedDate = '') {
+    if (!history[docNo]) history[docNo] = [];
+    history[docNo].unshift({
+      docNo: docNo,
+      timestamp: new Date().toLocaleString(),
+      action: action,
+      status: status,
+      remark: remark,
+      assignedTo: assignedTo,
+      dateSubmitted: dateSubmitted,
+      returnedDate: returnedDate
+    });
+  }
+
+  // --- MODIFIED: Clear form and reset editing state ---
+  function clearForm() {
+    document.querySelectorAll('#home input, #home select').forEach(el => el.value = '');
+    currentEditingDocNo = null; // Reset editing state
+    document.getElementById('saveBtn').textContent = 'Save'; // Reset button text
+  }
+
+  function saveAll() {
+    try {
+      localStorage.setItem("docData", JSON.stringify(data));
+      localStorage.setItem("docHistory", JSON.stringify(history));
+      localStorage.setItem("statusOptions", JSON.stringify(statusOptions));
+      localStorage.setItem("docTypeOptions", JSON.stringify(docTypeOptions));
+      localStorage.setItem("originatorOptions", JSON.stringify(originatorOptions));
+      localStorage.setItem("assignedToOptions", JSON.stringify(assignedToOptions));
+    } catch (e) {
+      console.error('Save failed:', e);
+      showCustomAlert('Failed to save data. Using local storage only.');
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    data = JSON.parse(localStorage.getItem('docData') || '[]');
+    history = JSON.parse(localStorage.getItem('docHistory') || '{}');
+    statusOptions = JSON.parse(localStorage.getItem('statusOptions')) || statusOptions;
+    docTypeOptions = JSON.parse(localStorage.getItem('docTypeOptions')) || docTypeOptions;
+    originatorOptions = JSON.parse(localStorage.getItem('originatorOptions')) || originatorOptions;
+    assignedToOptions = JSON.parse(localStorage.getItem('assignedToOptions')) || assignedToOptions;
+
+    window.addEventListener('beforeunload', () => {
+        saveAll();
+    });
+  });
+
+  function filterTable() {
+    const filterInputs = document.querySelectorAll(".filter-input");
+    const filterSelects = document.querySelectorAll(".filter-select");
+    const rows = document.querySelectorAll("#docTable tbody tr");
+
+    rows.forEach(row => {
+      let rowMatchesAllFilters = true;
+
+      for (let i = 0; i < filterInputs.length; i++) {
+        const filterValue = filterInputs[i].value.toLowerCase();
+        let tableColIndex;
+        const filterInputId = filterInputs[i].id;
+        if (filterInputId === 'filterDateReceived') tableColIndex = 1;
+        else if (filterInputId === 'filterTaskNo') tableColIndex = 2;
+        else if (filterInputId === 'filterOriginator') tableColIndex = 4;
+        else if (filterInputId === 'filterDocNo') tableColIndex = 7;
+        else if (filterInputId === 'filterDocTitle') tableColIndex = 8;
+        else if (filterInputId === 'filterCompany') tableColIndex = 9;
+        else if (filterInputId === 'filterDateSubmitted') tableColIndex = 10;
+        else if (filterInputId === 'filterReturnedDate') tableColIndex = 11;
+        else if (filterInputId === 'filterRemark') tableColIndex = 12;
+        else continue;
+
+        if (row.cells[tableColIndex]) {
+          const cellText = row.cells[tableColIndex].innerText.toLowerCase();
+          if (filterValue !== "" && !cellText.includes(filterValue)) {
+            rowMatchesAllFilters = false;
+            break;
+          }
+        }
+      }
+
+      if (rowMatchesAllFilters) {
+        for (let i = 0; i < filterSelects.length; i++) {
+          const filterValue = filterSelects[i].value;
+          let tableColIndex;
+          const filterSelectId = filterSelects[i].id;
+
+          if (filterSelectId === 'filterDocType') tableColIndex = 3;
+          else if (filterSelectId === 'filterStatus') tableColIndex = 5;
+          else if (filterSelectId === 'filterAssignedTo') tableColIndex = 6;
+          else continue;
+
+          if (filterValue !== "" && row.cells[tableColIndex]) {
+            const cellText = row.cells[tableColIndex].innerText;
+            if (filterValue !== cellText) {
+              rowMatchesAllFilters = false;
+              break;
+            }
+          }
+        }
+      }
+
+      row.style.display = rowMatchesAllFilters ? '' : 'none';
+    });
+  }
+
+  function exportToExcel() {
+    try {
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.json_to_sheet(data);
+      XLSX.utils.book_append_sheet(wb, ws, "Documents");
+      XLSX.writeFile(wb, "document_data.xlsx");
+    } catch (e) {
+      console.error('Export failed:', e);
+      showCustomAlert('Failed to export to Excel. Please try again.');
+    }
+  }
+
+  function importFromExcel(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    
+    if (!file.name.toLowerCase().endsWith('.xlsx')) {
+      showCustomAlert('Please select an Excel file (.xlsx)');
+      event.target.value = '';
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      try {
+        const workbook = XLSX.read(e.target.result, { type: 'array' });
+        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+        const jsonData = XLSX.utils.sheet_to_json(firstSheet);
+
+        if (jsonData.length === 0) {
+          showCustomAlert('No data found in Excel file');
+          return;
+        }
+
+        data = [];
+        history = {};
+        let importedCount = 0;
+        jsonData.forEach((record, index) => {
+          try {
+            if (!record.docNo) {
+              console.warn(`Skipping row ${index+1}: Missing document number`);
+              return;
+            }
+            data.push(record);
+            logHistory(record.docNo, "Imported from Excel", record.status || '', record.remark || '', record.assignedTo || '', record.dateSubmitted || '', record.returnedDate || '');
+            importedCount++;
+          } catch (err) {
+            console.error(`Error processing row ${index+1}:`, err);
+          }
+        });
+
+        showCustomAlert(`Successfully imported ${importedCount} records`);
+        saveAll();
+        renderTable();
+        event.target.value = '';
+      } catch (e) {
+        console.error('Import failed:', e);
+        showCustomAlert('Failed to import Excel file. Please ensure it matches the expected format.');
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  function exportAllData() {
+    try {
+      const allData = {
+        docData: data,
+        docHistory: history,
+        statusOptions: statusOptions,
+        docTypeOptions: docTypeOptions,
+        originatorOptions: originatorOptions,
+        assignedToOptions: assignedToOptions
+      };
+      const jsonString = JSON.stringify(allData, null, 2);
+      const blob = new Blob([jsonString], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'dms_backup_' + new Date().toISOString().slice(0, 10) + '.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showCustomAlert('All data (including history) exported successfully!');
+    } catch (e) {
+      console.error('Export All Data failed:', e);
+      showCustomAlert('Failed to export all data. Please try again.');
+    }
+  }
+
+  function importAllData(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    if (!file.name.toLowerCase().endsWith('.json')) {
+      showCustomAlert('Please select a JSON file (.json) for importing all data.');
+      event.target.value = '';
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      try {
+        const importedContent = JSON.parse(e.target.result);
+        if (importedContent.docHistory) {
+            for (const docNo in importedContent.docHistory) {
+                importedContent.docHistory[docNo].forEach(entry => {
+                    if (entry.remark === undefined) {
+                        const match = entry.action.match(/Remark: '(.*?)'/);
+                        entry.remark = match ? match[1] : '';
+                    }
+                    if (entry.assignedTo === undefined) {
+                        entry.assignedTo = '';
+                    }
+                    if (entry.dateSubmitted === undefined) {
+                        entry.dateSubmitted = '';
+                    }
+                    if (entry.returnedDate === undefined) {
+                        entry.returnedDate = '';
+                    }
+                });
+            }
+        }
+
+        if (importedContent.docData && importedContent.docHistory && importedContent.statusOptions && importedContent.docTypeOptions && importedContent.originatorOptions && importedContent.assignedToOptions) {
+          showCustomConfirm('Importing all data will overwrite your current data and history. Are you sure you want to proceed?', () => {
+            data = importedContent.docData;
+            history = importedContent.docHistory;
+            statusOptions = importedContent.statusOptions;
+            docTypeOptions = importedContent.docTypeOptions;
+            originatorOptions = importedContent.originatorOptions;
+            assignedToOptions = importedContent.assignedToOptions;
+            saveAll();
+            populateDropdowns();
+            renderTable();
+            showCustomAlert('All data (including history) imported successfully!');
+            event.target.value = '';
+          });
+        } else {
+          showCustomAlert('Invalid JSON file format. It must contain "docData", "docHistory", "statusOptions", "docTypeOptions", "originatorOptions", and "assignedToOptions" properties.');
+        }
+      } catch (e) {
+        console.error('Import All Data failed:', e);
+        showCustomAlert('Failed to import data. Please ensure the file is a valid JSON backup.');
+      }
+    };
+    reader.readAsText(file);
+  }
+  
+  function showCustomAlert(message) {
+    const modalHtml = `
+      <div class="modal fade" id="customAlertDialog" tabindex="-1">
+        <div class="modal-dialog">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h5 class="modal-title">Alert</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">${message}</div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-primary" data-bs-dismiss="modal">OK</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+    document.body.insertAdjacentHTML('beforeend', modalHtml);
+    const modal = new bootstrap.Modal(document.getElementById('customAlertDialog'));
+    modal.show();
+    document.getElementById('customAlertDialog').addEventListener('hidden.bs.modal', function (event) {
+      this.remove();
+    });
+  }
+
+  function showCustomConfirm(message, callback) {
+    const modalHtml = `
+      <div class="modal fade" id="customConfirmDialog" tabindex="-1">
+        <div class="modal-dialog">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h5 class="modal-title">Confirm</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">${message}</div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+              <button type="button" class="btn btn-primary" id="confirmProceedBtn">Proceed</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+    document.body.insertAdjacentHTML('beforeend', modalHtml);
+    const modalElement = document.getElementById('customConfirmDialog');
+    const modal = new bootstrap.Modal(modalElement);
+    modal.show();
+
+    document.getElementById('confirmProceedBtn').onclick = () => {
+      callback();
+      modal.hide();
+    };
+
+    modalElement.addEventListener('hidden.bs.modal', function (event) {
+      this.remove();
+    });
+  }
+
+  function showTaskNoChoiceModal(lastTaskNo, nextTaskNo) {
+    return new Promise((resolve) => {
+      const modalHtml = `
+        <div class="modal fade" id="taskNoChoiceModal" tabindex="-1">
+          <div class="modal-dialog">
+            <div class="modal-content">
+              <div class="modal-header">
+                <h5 class="modal-title">Assign Task Number</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+              </div>
+              <div class="modal-body">
+                The Task No. field is empty. Please choose how to assign it:
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="useLastTaskNoBtn">Use Last Used (${lastTaskNo})</button>
+                <button type="button" class="btn btn-info" id="useNextTaskNoBtn">Use Next Available (${nextTaskNo})</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      document.body.insertAdjacentHTML('beforeend', modalHtml);
+      const modalElement = document.getElementById('taskNoChoiceModal');
+      const modal = new bootstrap.Modal(modalElement);
+      modal.show();
+
+      document.getElementById('useLastTaskNoBtn').onclick = () => {
+        resolve(lastTaskNo);
+        modal.hide();
+      };
+      document.getElementById('useNextTaskNoBtn').onclick = () => {
+        resolve(nextTaskNo);
+        modal.hide();
+      };
+      modalElement.addEventListener('hidden.bs.modal', function (event) {
+        resolve(null);
+        this.remove();
+      });
+    });
+  }
+
+  function toggleAllCheckboxes(source) {
+    document.querySelectorAll('.row-checkbox').forEach(checkbox => {
+      checkbox.checked = source.checked;
+    });
+    updateSelectAllCheckbox();
+  }
+
+  function updateSelectAllCheckbox() {
+    const selectAllCheckbox = document.getElementById('selectAllRows');
+    const rowCheckboxes = document.querySelectorAll('.row-checkbox');
+    if (rowCheckboxes.length === 0) {
+      selectAllCheckbox.checked = false;
+      selectAllCheckbox.indeterminate = false;
+      return;
+    }
+    const checkedCount = document.querySelectorAll('.row-checkbox:checked').length;
+    if (checkedCount === 0) {
+      selectAllCheckbox.checked = false;
+      selectAllCheckbox.indeterminate = false;
+    } else if (checkedCount === rowCheckboxes.length) {
+      selectAllCheckbox.checked = true;
+      selectAllCheckbox.indeterminate = false;
+    } else {
+      selectAllCheckbox.checked = false;
+      selectAllCheckbox.indeterminate = true;
+    }
+  }
+
+  function openBatchEditModal() {
+    const visibleSelectedDocNos = Array.from(document.querySelectorAll('.row-checkbox:checked'))
+      .filter(cb => cb.closest('tr')?.style.display !== 'none')
+      .map(cb => cb.dataset.docno);
+
+    if (visibleSelectedDocNos.length === 0) {
+      showCustomAlert('Please select at least one visible record to batch edit.');
+      return;
+    }
+
+    document.querySelectorAll('#batchEditModal input, #batchEditModal select').forEach(el => el.value = '');
+    
+    const docListHtml = visibleSelectedDocNos.map(docNo => `<li>${docNo}</li>`).join('');
+    document.getElementById('selectedDocsList').innerHTML = `<strong>Editing ${visibleSelectedDocNos.length} Document(s):</strong><ul>${docListHtml}</ul>`;
+
+    new bootstrap.Modal(document.getElementById('batchEditModal')).show();
+  }
+
+  // --- MODIFIED: applyBatchEdit to include Date Submitted ---
+  function applyBatchEdit() {
+    const docNosToEdit = Array.from(document.querySelectorAll('.row-checkbox:checked'))
+      .filter(cb => cb.closest('tr')?.style.display !== 'none')
+      .map(cb => cb.dataset.docno);
+
+    if (docNosToEdit.length === 0) {
+      showCustomAlert('No visible and selected records found to apply changes.');
+      bootstrap.Modal.getInstance(document.getElementById('batchEditModal'))?.hide();
+      return;
+    }
+
+    const batchUpdates = {
+      taskNo: document.getElementById('batchTaskNo').value,
+      docType: document.getElementById('batchDocType').value,
+      originator: document.getElementById('batchOriginator').value,
+      status: document.getElementById('batchStatus').value,
+      assignedTo: document.getElementById('batchAssignedTo').value,
+      dateSubmitted: document.getElementById('batchDateSubmitted').value, // Added field
+      returnedDate: document.getElementById('batchReturnedDate').value,
+      remark: document.getElementById('batchRemark').value
+    };
+
+    let changesMade = false;
+    data.forEach(record => {
+      if (docNosToEdit.includes(record.docNo)) {
+        const oldRecord = { ...record };
+        let recordChanges = [];
+        for (const key in batchUpdates) {
+          if (batchUpdates[key] !== '') {
+            if (record[key] !== batchUpdates[key]) {
+              recordChanges.push(`${key}: '${oldRecord[key] || ''}' -> '${batchUpdates[key]}'`);
+              record[key] = batchUpdates[key];
+              changesMade = true;
+            }
+          }
+        }
+        if (recordChanges.length > 0) {
+          logHistory(record.docNo, `Batch updated: ${recordChanges.join(', ')}`, record.status, record.remark, record.assignedTo, record.dateSubmitted, record.returnedDate);
+        }
+      }
+    });
+
+    if (changesMade) {
+      saveAll();
+      renderTable();
+      const filterStatusSelect = document.getElementById('filterStatus');
+      if (filterStatusSelect) {
+        const optionExists = Array.from(filterStatusSelect.options).some(opt => opt.value === 'For Approval');
+        if (optionExists) {
+          filterStatusSelect.value = 'For Approval';
+          filterTable();
+        }
+      }
+      showCustomAlert(`Successfully updated ${docNosToEdit.length} records.`);
+    } else {
+      showCustomAlert('No changes were applied.');
+    }
+
+    bootstrap.Modal.getInstance(document.getElementById('batchEditModal'))?.hide();
+  }
+
+  function deleteSelectedRecords() {
+    const docNosToDelete = Array.from(document.querySelectorAll('.row-checkbox:checked')).map(cb => cb.dataset.docno);
+    if (docNosToDelete.length === 0) {
+      showCustomAlert('Please select at least one record to delete.');
+      return;
+    }
+
+    showCustomConfirm(`Are you sure you want to delete ${docNosToDelete.length} selected record(s)?`, () => {
+      let deletedCount = 0;
+      data = data.filter(record => {
+        if (docNosToDelete.includes(record.docNo)) {
+          delete history[record.docNo];
+          deletedCount++;
+          return false;
+        }
+        return true;
+      });
+      saveAll();
+      renderTable();
+      showCustomAlert(`Successfully deleted ${deletedCount} record(s).`);
+    });
+  }
+
+  let currentOptionType = '';
+  function openManageOptionsModal(type) {
+    currentOptionType = type;
+    const titles = { status: 'Statuses', docType: 'Document Types', originator: 'Originators', assignedTo: 'Assignees' };
+    document.getElementById('manageOptionsModalLabel').textContent = `Manage ${titles[type] || 'Options'}`;
+    document.getElementById('newOptionInput').value = '';
+    renderOptionsList();
+    new bootstrap.Modal(document.getElementById('manageOptionsModal')).show();
+  }
+
+  function getOptionsArray(type) {
+    const optionsMap = { status: statusOptions, docType: docTypeOptions, originator: originatorOptions, assignedTo: assignedToOptions };
+    return optionsMap[type] || [];
+  }
+
+  function setOptionsArray(type, newArray) {
+    if (type === 'status') statusOptions = newArray;
+    else if (type === 'docType') docTypeOptions = newArray;
+    else if (type === 'originator') originatorOptions = newArray;
+    else if (type === 'assignedTo') assignedToOptions = newArray;
+  }
+
+  function renderOptionsList() {
+    const optionsList = document.getElementById('optionsList');
+    optionsList.innerHTML = '';
+    const options = getOptionsArray(currentOptionType);
+    options.forEach((option, index) => {
+      const li = document.createElement('li');
+      li.className = 'list-group-item d-flex justify-content-between align-items-center';
+      li.textContent = option;
+      const deleteBtn = document.createElement('button');
+      deleteBtn.className = 'btn btn-danger btn-sm';
+      deleteBtn.textContent = 'Delete';
+      deleteBtn.onclick = () => deleteOption(index);
+      li.appendChild(deleteBtn);
+      optionsList.appendChild(li);
+    });
+  }
+
+  function addOption() {
+    const newOption = document.getElementById('newOptionInput').value.trim();
+    if (newOption) {
+      let options = getOptionsArray(currentOptionType);
+      if (!options.includes(newOption)) {
+        options.push(newOption);
+        options.sort();
+        setOptionsArray(currentOptionType, options);
+        saveAll();
+        populateDropdowns();
+        renderOptionsList();
+        document.getElementById('newOptionInput').value = '';
+      } else {
+        showCustomAlert('This option already exists.');
+      }
+    }
+  }
+
+  function deleteOption(index) {
+    showCustomConfirm('Are you sure you want to delete this option?', () => {
+      let options = getOptionsArray(currentOptionType);
+      options.splice(index, 1);
+      setOptionsArray(currentOptionType, options);
+      saveAll();
+      populateDropdowns();
+      renderOptionsList();
+    });
+  }
+
+  function generateTransmittal() {
+    const taskNo = document.getElementById('transmittalTaskNo').value.trim();
+    const transmittalBody = document.getElementById('transmittalBody');
+    const transmittalOutput = document.getElementById('transmittalOutput');
+    const totalDocumentsDisplay = document.getElementById('totalDocumentsDisplay');
+
+    transmittalBody.innerHTML = '';
+    transmittalOutput.style.display = 'none';
+    totalDocumentsDisplay.textContent = '0';
+
+    if (!taskNo) {
+      showCustomAlert('Please enter a Task No.');
+      return;
+    }
+
+    const filteredDocs = data.filter(doc => doc.taskNo === taskNo);
+    if (filteredDocs.length === 0) {
+      showCustomAlert(`No documents found for Task No.: ${taskNo}`);
+      return;
+    }
+
+    document.getElementById('transmittalTaskNoDisplay').textContent = taskNo;
+    document.getElementById('transmittalDate').textContent = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+    totalDocumentsDisplay.textContent = filteredDocs.length;
+
+    filteredDocs.forEach(doc => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${doc.docNo || ''}</td><td>${doc.docTitle || ''}</td><td>${doc.company || ''}</td><td>${doc.status || ''}</td><td>${doc.remark || ''}</td>`;
+      transmittalBody.appendChild(tr);
+    });
+
+    transmittalOutput.style.display = 'block';
+  }
+
+  function clearTransmittal() {
+    document.getElementById('transmittalTaskNo').value = '';
+    document.getElementById('transmittalBody').innerHTML = '';
+    document.getElementById('transmittalOutput').style.display = 'none';
+    document.getElementById('totalDocumentsDisplay').textContent = '0';
+    document.querySelectorAll('.transmittal-dept, #deptOtherCheck').forEach(cb => cb.checked = false);
+    document.getElementById('deptOtherText').value = '';
+  }
+
+  function exportTransmittalToExcel() {
+    const taskNo = document.getElementById('transmittalTaskNoDisplay').textContent;
+    if (!taskNo) return;
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.table_to_sheet(document.getElementById('transmittalTable'));
+    XLSX.utils.book_append_sheet(wb, ws, `Transmittal_${taskNo}`);
+    XLSX.writeFile(wb, `Transmittal_${taskNo}.xlsx`);
+  }
+
+  function printTransmittal() {
+    const taskNo = document.getElementById('transmittalTaskNoDisplay').textContent;
+    if (!taskNo) return;
+    
+    const selectedDepartments = Array.from(document.querySelectorAll('.transmittal-dept:checked')).map(cb => cb.value);
+    if (document.getElementById('deptOtherCheck').checked) {
+      const otherDept = document.getElementById('deptOtherText').value.trim();
+      if (otherDept) selectedDepartments.push(otherDept);
+    }
+    const departmentString = selectedDepartments.length > 0 ? selectedDepartments.join(', ') : 'N/A';
+
+    const printContent = document.getElementById('transmittalOutput').cloneNode(true);
+    printContent.querySelectorAll('.btn').forEach(btn => btn.remove());
+    
+    const printWindow = window.open('', '_blank');
+    printWindow.document.write(`
+      <html><head><title>Document Transmittal</title>
+      <style>
+        body { font-family: 'Segoe UI', sans-serif; font-size: 10pt; }
+        .container-fluid { width: 210mm; min-height: 297mm; padding: 10mm; box-sizing: border-box; }
+        #transmittalTable { width: 100%; border-collapse: collapse; font-size: 10pt; margin-bottom: 15pt; }
+        #transmittalTable th, #transmittalTable td { border: 1px solid #000; padding: 4px; text-align: left; }
+        #transmittalTable th { background-color: #f2f2f2; }
+        h2, h3, h4 { margin-top: 10pt; margin-bottom: 5pt; }
+        .transmittal-signature-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 30pt; width: 100%; }
+        .signature-box { border: 1px solid #000; padding: 10px; min-height: 80px; display: flex; flex-direction: column; justify-content: flex-end; }
+        .signature-label { font-weight: bold; margin-bottom: 5px; font-size: 9pt; }
+        .signature-line { border-top: 1px solid #000; margin-top: 20px; padding-top: 5px; text-align: center; font-size: 8pt; }
+      </style></head><body>
+        <div class="container-fluid">
+          <h2 style="text-align: center;">Document Transmittal</h2>
+          <p>Prepared by Document Control on ${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
+          <h4>Task No.: ${taskNo}</h4>
+          <h4>Department(s): ${departmentString}</h4>
+          <p>Total Documents: ${document.getElementById('totalDocumentsDisplay').textContent}</p>
+          ${printContent.querySelector('.table-responsive').outerHTML}
+          <div class="transmittal-signature-grid">
+            <div class="signature-box"><div class="signature-label">Received By:</div><div class="signature-line">Name / Signature</div></div>
+            <div class="signature-box"><div class="signature-label">Received Date:</div><div class="signature-line">Date</div></div>
+          </div>
+        </div>
+      </body></html>
+    `);
+    printWindow.document.close();
+    printWindow.focus();
+    printWindow.print();
+  }
+
+  function updateForApprovalCount() {
+    const count = data.filter(d => d.status === 'For Approval').length;
+    const countElement = document.getElementById('forApprovalCount');
+    if (countElement) {
+        countElement.textContent = `${count} Document(s) For Approval`;
+    }
+  }
+
+</script>
+</body>
+</html>
